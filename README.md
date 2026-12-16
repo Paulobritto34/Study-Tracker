@@ -20,6 +20,7 @@ Aplicativo pessoal de rastreamento de estudos. SPA contida em um único arquivo 
 - Auto-save: ao concluir cada ciclo de foco, as horas são salvas automaticamente
 - **Nota rápida pós-ciclo:** modal que abre ao concluir uma sessão para registrar aprendizados, dificuldades e próximos passos
 - Notificação do navegador ao fim do ciclo
+- Tempo restante exibido no título da aba do navegador
 
 ### Player Lo-fi
 - 5 estações de rádio online integradas (Chillhop, Rain + Lofi, Jazz Café, Chill Beats, Lo-fi Hip Hop)
@@ -39,6 +40,8 @@ Aplicativo pessoal de rastreamento de estudos. SPA contida em um único arquivo 
 ### Plano de Estudos
 - Roadmap de fases totalmente editável via modal
 - Barra de progresso por fase baseada em tópicos concluídos
+- Progresso geral, fase atual e situação de cada fase
+- Adição rápida de tópicos e reordenação das fases
 - Rotina semanal configurável por dia
 - Marcos de tempo personalizáveis
 - Seção de estudos livres fora da trilha principal
@@ -96,6 +99,9 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{uid}/logs/{logId} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    match /users/{uid}/meta/{docId} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
   }
