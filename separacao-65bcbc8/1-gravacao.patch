@@ -1,0 +1,177 @@
+diff --git a/README.md b/README.md
+index 5016773..1ef7636 100644
+--- a/README.md
++++ b/README.md
+@@ -98,6 +98,9 @@ service cloud.firestore {
+     match /users/{uid}/logs/{logId} {
+       allow read, write: if request.auth != null && request.auth.uid == uid;
+     }
++    match /users/{uid}/meta/{docId} {
++      allow read, write: if request.auth != null && request.auth.uid == uid;
++    }
+   }
+ }
+ ```
+diff --git a/index.html b/index.html
+index 2b02d8c..16944ba 100644
+--- a/index.html
++++ b/index.html
+@@ -666,11 +666,6 @@ const CUSTOM_KEY = 'lofi-custom';
+ 
+ function getLogs() { return _logs; }
+ 
+-function saveLogs(l) {
+-  _logs = l;
+-  if (currentUser && _db) syncToFirestore(l);
+-}
+-
+ function setSyncDot(state) {
+   const dot = document.getElementById('sync-dot');
+   if (!dot) return;
+@@ -678,23 +673,35 @@ function setSyncDot(state) {
+   dot.title = state === 'synced' ? 'Sincronizado com a nuvem' : state === 'syncing' ? 'Sincronizando...' : 'Não sincronizado — faça login';
+ }
+ 
+-async function syncToFirestore(logs) {
+-  if (!currentUser || !_db) return;
++// Cada gravação mexe somente no próprio registro; a coleção nunca é apagada e reescrita.
++function logRef(id) {
++  return _db.collection('users').doc(currentUser.uid).collection('logs').doc(String(id));
++}
++
++async function writeLog(operation) {
+   setSyncDot('syncing');
+   try {
+-    const colRef = _db.collection('users').doc(currentUser.uid).collection('logs');
+-    const batch = _db.batch();
+-    const snap = await colRef.get();
+-    snap.docs.forEach(doc => batch.delete(doc.ref));
+-    logs.forEach(log => batch.set(colRef.doc(String(log.id)), log));
+-    await batch.commit();
++    await operation;
+     setSyncDot('synced');
+   } catch(e) {
+     console.warn('Sync error:', e);
+     setSyncDot('off');
++    toast('Erro ao gravar na nuvem', 'var(--r)');
+   }
+ }
+ 
++// cria ou edita um registro
++function saveLog(log) {
++  if (!currentUser || !_db) return;
++  _logs = [..._logs.filter(l => l.id !== log.id), log];
++  writeLog(logRef(log.id).set(log));
++}
++
++function removeLog(id) {
++  if (!currentUser || !_db) return;
++  _logs = _logs.filter(l => l.id !== id);
++  writeLog(logRef(id).delete());
++}
+ 
+ // ===== AUTH UI =====
+ function openAuthModal() {
+@@ -921,9 +928,11 @@ function autoSave() {
+   const hours = +(P.fm / 60).toFixed(2);
+   const logs = getLogs();
+   const idx = logs.findIndex(l => l.date === today() && l.trilha === trilha && l.tema === tema && l.pomo);
+-  if (idx >= 0) { logs[idx].hours = +(logs[idx].hours + hours).toFixed(2); _lastPomoLogId = logs[idx].id; }
+-  else { const newLog = { id: Date.now(), date: today(), hours, trilha, tema, notes: '', pomo: true }; logs.push(newLog); _lastPomoLogId = newLog.id; }
+-  saveLogs(logs); updateInfo();
++  const log = idx >= 0
++    ? { ...logs[idx], hours: +(logs[idx].hours + hours).toFixed(2) }
++    : { id: Date.now(), date: today(), hours, trilha, tema, notes: '', pomo: true };
++  _lastPomoLogId = log.id;
++  saveLog(log); updateInfo();
+ }
+ 
+ function openQuickNote() {
+@@ -942,7 +951,7 @@ function saveQuickNote() {
+   if (!note || !_lastPomoLogId) return;
+   const logs = getLogs();
+   const idx = logs.findIndex(l => l.id === _lastPomoLogId);
+-  if (idx >= 0) { logs[idx].notes = note; saveLogs(logs); toast('✓ Nota salva!', 'var(--g)'); }
++  if (idx >= 0) { saveLog({ ...logs[idx], notes: note }); toast('✓ Nota salva!', 'var(--g)'); }
+ }
+ 
+ function resetTimer() {
+@@ -1074,9 +1083,7 @@ function addLog() {
+   const tema = document.getElementById('inp-tema').value.trim();
+   const notes = document.getElementById('inp-notes').value.trim();
+   if (!date || !hours || !trilha || !tema) { toast('⚠ Preencha todos os campos', 'var(--o)'); return; }
+-  const logs = getLogs();
+-  logs.push({ id: Date.now(), date, hours, trilha, tema, notes, pomo: false });
+-  saveLogs(logs);
++  saveLog({ id: Date.now(), date, hours, trilha, tema, notes, pomo: false });
+   document.getElementById('inp-hours').value = '';
+   document.getElementById('inp-trilha').value = '';
+   document.getElementById('inp-tema').value = '';
+@@ -1169,8 +1176,7 @@ function renderHist() {
+ }
+ 
+ function delLog(id) {
+-  const logs = getLogs().filter(l => l.id !== id);
+-  saveLogs(logs);
++  removeLog(id);
+   renderHist();
+   toast('Removido', 'var(--r)');
+ }
+@@ -1212,7 +1218,12 @@ async function loadPlan() {
+     const doc = await _db.collection('users').doc(currentUser.uid).collection('meta').doc('plan').get();
+     _plan = doc.exists ? doc.data() : getDefaultPlan();
+     if (!doc.exists) await _savePlanSilent();
+-  } catch(e) { _plan = getDefaultPlan(); }
++  } catch(e) {
++    // sem o plano da nuvem, a edição fica bloqueada para não sobrescrevê-lo com o padrão
++    console.warn('Plan load error:', e);
++    _plan = null;
++    toast('Não foi possível carregar o plano', 'var(--r)');
++  }
+   renderPlano();
+ }
+ 
+@@ -1226,7 +1237,8 @@ async function savePlan() {
+ 
+ async function _savePlanSilent() {
+   if (!currentUser || !_db || !_plan) return;
+-  try { await _db.collection('users').doc(currentUser.uid).collection('meta').doc('plan').set(_plan); } catch(e) {}
++  try { await _db.collection('users').doc(currentUser.uid).collection('meta').doc('plan').set(_plan); }
++  catch(e) { toast('Erro ao salvar plano', 'var(--r)'); }
+ }
+ 
+ function toggleTopicDone(phaseIdx, topicIdx) {
+@@ -1263,6 +1275,7 @@ function closePhaseModal() {
+ }
+ 
+ function savePhaseModal() {
++  if (!_plan) return;
+   const label = document.getElementById('pm-label').value.trim();
+   const title = document.getElementById('pm-title').value.trim();
+   if (!label || !title) { document.getElementById('phase-modal-err').textContent = 'Rótulo e Título são obrigatórios.'; return; }
+@@ -1280,7 +1293,7 @@ function savePhaseModal() {
+ }
+ 
+ function deletePhaseFromModal() {
+-  if (_editingPhaseIdx < 0) return;
++  if (_editingPhaseIdx < 0 || !_plan) return;
+   _plan.phases.splice(_editingPhaseIdx, 1);
+   savePlan(); renderPlano(); closePhaseModal();
+ }
+@@ -1305,6 +1318,7 @@ function closePlanSettings() {
+ }
+ 
+ function savePlanSettings() {
++  if (!_plan) return;
+   _plan.title = document.getElementById('ps-title').value.trim() || _plan.title;
+   _plan.subtitle = document.getElementById('ps-subtitle').value.trim();
+   _plan.milestones = _plan.milestones.map((m, i) => ({
+@@ -1321,7 +1335,7 @@ function savePlanSettings() {
+ 
+ function renderPlano() {
+   const plan = _plan || getDefaultPlan();
+-  const canEdit = !!currentUser;
++  const canEdit = !!currentUser && !!_plan;
+ 
+   // Atualiza título e subtítulo do plano
+   const titleEl = document.getElementById('plan-title-text');

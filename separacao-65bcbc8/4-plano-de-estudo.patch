@@ -1,0 +1,160 @@
+diff --git a/README.md b/README.md
+index 13a14ce..7680ae5 100644
+--- a/README.md
++++ b/README.md
+@@ -40,6 +40,8 @@ Aplicativo pessoal de rastreamento de estudos. SPA contida em um único arquivo
+ ### Plano de Estudos
+ - Roadmap de fases totalmente editável via modal
+ - Barra de progresso por fase baseada em tópicos concluídos
++- Progresso geral, fase atual e situação de cada fase
++- Adição rápida de tópicos e reordenação das fases
+ - Rotina semanal configurável por dia
+ - Marcos de tempo personalizáveis
+ - Seção de estudos livres fora da trilha principal
+diff --git a/index.html b/index.html
+index 5cbae7e..d6d5d96 100644
+--- a/index.html
++++ b/index.html
+@@ -282,6 +282,20 @@ nav{background:rgba(11,13,23,.82);padding:10px 24px;}
+ .progbar{height:7px;border-radius:999px;margin-top:14px;}
+ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--b);outline-offset:2px;}
+ 
++/* plano */
++.plan-summary{margin-bottom:22px;}
++.plan-summary strong{font-size:28px;font-weight:800;color:var(--g);}
++.plan-meta{font-family:var(--mono);font-size:11px;color:var(--muted);}
++.ph-status{font-family:var(--mono);font-size:10px;padding:3px 9px;border-radius:999px;border:1px solid var(--border2);color:var(--muted);}
++.ph-status.going{color:var(--y);border-color:var(--y);}
++.ph-status.ok{color:var(--g);border-color:var(--g);}
++.ph-actions{display:flex;gap:4px;}
++.mini-btn{font-family:var(--mono);font-size:11px;padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid var(--border2);color:var(--muted);cursor:pointer;}
++.mini-btn:hover{color:var(--text);border-color:var(--b);}
++.mini-btn:disabled{opacity:.3;cursor:default;}
++.topic-add{display:flex;gap:8px;margin-top:12px;}
++.topic-add input{flex:1;min-width:0;background:var(--surface);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-family:var(--mono);font-size:12px;padding:7px 11px;}
++
+ @media(max-width:700px){
+   nav{flex-wrap:wrap;justify-content:space-between;row-gap:8px;padding:10px 12px;}
+   .nav-tabs{order:3;flex:1 0 100%;}
+@@ -484,6 +498,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
+     <button id="plan-settings-btn" onclick="openPlanSettings()" style="display:none;font-family:var(--mono);font-size:10px;padding:4px 10px;border-radius:6px;background:rgba(255,255,255,.05);border:1px solid var(--border2);color:var(--muted);cursor:pointer;">⚙ configurar</button>
+   </div>
+   <p class="psub">Full Stack (Hashtag) + Power Platform (Hashtag) · 1–2h por dia · ~8 meses</p>
++  <div class="card plan-summary" id="plan-summary"></div>
+   <div class="phases" id="phases"></div>
+ 
+   <!-- OUTROS / LIVRE -->
+@@ -1336,6 +1351,37 @@ async function _savePlanSilent() {
+   catch(e) { toast('Erro ao salvar plano', 'var(--r)'); }
+ }
+ 
++// texto digitado nunca é interpretado como HTML
++function esc(s) {
++  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
++}
++
++function movePhase(idx, step) {
++  if (!currentUser || !_plan) return;
++  const to = idx + step;
++  if (to < 0 || to >= _plan.phases.length) return;
++  [_plan.phases[idx], _plan.phases[to]] = [_plan.phases[to], _plan.phases[idx]];
++  _savePlanSilent();
++  renderPlano();
++}
++
++function addTopic(idx) {
++  if (!currentUser || !_plan) return;
++  const input = document.getElementById('new-topic-' + idx);
++  const text = input.value.trim();
++  if (!text) return;
++  _plan.phases[idx].topics.push(text);
++  _savePlanSilent();
++  renderPlano();
++  document.getElementById('new-topic-' + idx).focus();
++}
++
++// mantém os "concluídos" presos ao nome do tópico quando a lista é editada
++function remapDone(oldPhase, topics) {
++  const names = oldPhase.done.map(i => oldPhase.topics[i]);
++  return topics.map((t, i) => names.includes(t) ? i : -1).filter(i => i >= 0);
++}
++
+ function toggleTopicDone(phaseIdx, topicIdx) {
+   if (!currentUser || !_plan) return;
+   const done = _plan.phases[phaseIdx].done;
+@@ -1353,7 +1399,7 @@ function openPhaseModal(idx) {
+   const plan = _plan || getDefaultPlan();
+   const isNew = idx === -1;
+   document.getElementById('phase-modal-title').textContent = isNew ? 'Nova Fase' : 'Editar Fase';
+-  const ph = isNew ? { label: '', time: '', track: '', title: '', subtitle: '', topics: [], done: [] } : plan.phases[idx];
++  const ph = isNew ? { label: 'Fase ' + (plan.phases.length + 1), time: '', track: '', title: '', subtitle: '', topics: [], done: [] } : plan.phases[idx];
+   document.getElementById('pm-label').value = ph.label;
+   document.getElementById('pm-time').value = ph.time;
+   document.getElementById('pm-track').value = ph.track;
+@@ -1380,8 +1426,9 @@ function savePhaseModal() {
+     track: document.getElementById('pm-track').value.trim(),
+     title, subtitle: document.getElementById('pm-subtitle').value.trim(),
+     topics: document.getElementById('pm-topics').value.split('\n').map(s => s.trim()).filter(Boolean),
+-    done: _editingPhaseIdx === -1 ? [] : _plan.phases[_editingPhaseIdx].done
++    done: []
+   };
++  if (_editingPhaseIdx !== -1) ph.done = remapDone(_plan.phases[_editingPhaseIdx], ph.topics);
+   if (_editingPhaseIdx === -1) _plan.phases.push(ph);
+   else _plan.phases[_editingPhaseIdx] = ph;
+   savePlan(); renderPlano(); closePhaseModal();
+@@ -1389,6 +1436,7 @@ function savePhaseModal() {
+ 
+ function deletePhaseFromModal() {
+   if (_editingPhaseIdx < 0 || !_plan) return;
++  if (!confirm('Excluir esta fase e todos os seus tópicos?')) return;
+   _plan.phases.splice(_editingPhaseIdx, 1);
+   savePlan(); renderPlano(); closePhaseModal();
+ }
+@@ -1432,6 +1480,16 @@ function renderPlano() {
+   const plan = _plan || getDefaultPlan();
+   const canEdit = !!currentUser && !!_plan;
+ 
++  // Resumo do progresso
++  const total = plan.phases.reduce((a, p) => a + p.topics.length, 0);
++  const doneTotal = plan.phases.reduce((a, p) => a + p.done.length, 0);
++  const pct = total ? Math.round(doneTotal / total * 100) : 0;
++  const current = plan.phases.find(p => p.done.length < p.topics.length);
++  document.getElementById('plan-summary').innerHTML =
++    `<div class="slabel">progresso geral</div><strong>${pct}%</strong> <span class="plan-meta">${doneTotal} de ${total} tópicos concluídos</span>` +
++    `<div class="progbar"><div class="progfill" style="width:${pct}%;background:var(--g)"></div></div>` +
++    `<div class="plan-meta" style="margin-top:10px;">${current ? 'Fase atual: ' + esc(current.label) + ' · ' + esc(current.title) : total ? 'Plano concluído 🎉' : 'Adicione tópicos para acompanhar o progresso'}${canEdit ? ' · clique em um tópico para marcá-lo' : ''}</div>`;
++
+   // Atualiza título e subtítulo do plano
+   const titleEl = document.getElementById('plan-title-text');
+   const subtitleEl = document.querySelector('#page-plano .psub');
+@@ -1446,17 +1504,24 @@ function renderPlano() {
+     const tops = p.topics.map((t, j) => {
+       const isDone = p.done.includes(j);
+       return canEdit
+-        ? `<span class="topic${isDone ? ' done' : ''}" onclick="toggleTopicDone(${i},${j})" style="cursor:pointer;" title="${isDone ? 'Marcar como não concluído' : 'Marcar como concluído'}">${t}</span>`
+-        : `<span class="topic${isDone ? ' done' : ''}">${t}</span>`;
++        ? `<span class="topic${isDone ? ' done' : ''}" onclick="toggleTopicDone(${i},${j})" style="cursor:pointer;" title="${isDone ? 'Marcar como não concluído' : 'Marcar como concluído'}">${esc(t)}</span>`
++        : `<span class="topic${isDone ? ' done' : ''}">${esc(t)}</span>`;
+     }).join('');
+     const prog = p.topics.length ? Math.round((p.done.length / p.topics.length) * 100) : 0;
+-    const editBtn = canEdit ? `<button onclick="openPhaseModal(${i})" style="margin-left:auto;font-family:var(--mono);font-size:9px;padding:2px 8px;border-radius:6px;background:rgba(255,255,255,.05);border:1px solid var(--border2);color:var(--muted);cursor:pointer;">✎ editar</button>` : '';
++    const editBtn = canEdit ? `<span class="ph-actions">
++      <button class="mini-btn" onclick="movePhase(${i},-1)" title="Subir fase" ${i === 0 ? 'disabled' : ''}>↑</button>
++      <button class="mini-btn" onclick="movePhase(${i},1)" title="Descer fase" ${i === plan.phases.length - 1 ? 'disabled' : ''}>↓</button>
++      <button class="mini-btn" onclick="openPhaseModal(${i})">✎ editar</button></span>` : '';
++    const status = prog === 100 ? '<span class="ph-status ok">concluída</span>'
++      : prog > 0 ? `<span class="ph-status going">em andamento · ${prog}%</span>`
++      : '<span class="ph-status">não iniciada</span>';
++    const addRow = canEdit ? `<div class="topic-add"><input id="new-topic-${i}" placeholder="Novo tópico..." onkeydown="if(event.key==='Enter')addTopic(${i})"><button class="mini-btn" onclick="addTopic(${i})">+ adicionar</button></div>` : '';
+     return `<div class="phase">
+       <div class="ptl"><div class="pdot"></div>${i < plan.phases.length - 1 ? '<div class="pline" style="min-height:55px;"></div>' : ''}</div>
+       <div class="pcard">
+-        <div class="phrow"><span class="pbadge2">${p.label}</span><span style="font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:100px;background:rgba(255,255,255,.04);color:var(--muted);">${p.track}</span><span class="ph-time">${p.time}</span>${editBtn}</div>
+-        <div class="ptitle">${p.title}</div><div class="ph-sub">${p.subtitle}</div>
+-        <div class="topics">${tops}</div>
++        <div class="phrow"><span class="pbadge2">${esc(p.label)}</span><span style="font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:100px;background:rgba(255,255,255,.04);color:var(--muted);">${esc(p.track)}</span>${status}<span class="ph-time">${esc(p.time)}</span>${editBtn}</div>
++        <div class="ptitle">${esc(p.title)}</div><div class="ph-sub">${esc(p.subtitle)}</div>
++        <div class="topics">${tops}</div>${addRow}
+         <div class="progbar"><div class="progfill" style="width:${prog}%"></div></div>
+       </div></div>`;
+   }).join('');

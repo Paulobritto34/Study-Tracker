@@ -1,0 +1,102 @@
+diff --git a/index.html b/index.html
+index 3098315..5cbae7e 100644
+--- a/index.html
++++ b/index.html
+@@ -172,9 +172,9 @@ textarea{resize:vertical;min-height:70px;}
+ .pcard:hover{transform:translateX(3px);}
+ .phrow{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;}
+ .pbadge2{font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;padding:3px 9px;border-radius:100px;}
+-.ptime{font-family:var(--mono);font-size:10px;color:var(--muted);margin-left:auto;}
+-.ptitle{font-size:14px;font-weight:700;letter-spacing:-.01em;margin-bottom:2px;}
+-.psub{font-family:var(--mono);font-size:10px;color:var(--muted);margin-bottom:10px;}
++.ph-time{font-family:var(--mono);font-size:11px;color:var(--muted);margin-left:auto;}
++.ptitle{font-size:16px;font-weight:700;letter-spacing:-.01em;margin-bottom:2px;}
++.ph-sub{font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:12px;}
+ .topics{display:flex;flex-wrap:wrap;gap:5px;}
+ .topic{font-size:10px;font-family:var(--mono);padding:3px 9px;border-radius:6px;border:1px solid var(--border2);background:rgba(255,255,255,.02);}
+ .topic.done{opacity:.35;text-decoration:line-through;}
+@@ -234,6 +234,64 @@ textarea{resize:vertical;min-height:70px;}
+   .tab{padding:16px 9px;font-size:9px;}
+   .sgrid{grid-template-columns:1fr;}
+ }
++
++/* ===== REPAGINADA ===== */
++:root{
++  --bg:#0b0d17;--surface:#121527;--card:#171a2e;--border:#262b47;--border2:#343a5e;
++  --y:#ffd75e;--b:#5ab8ff;--g:#4ee2a8;--r:#ff6b7a;--p:#b185ff;--o:#ffa257;
++  --text:#eef0fb;--muted:#959bc4;
++}
++body{background:radial-gradient(900px 500px at 10% -10%,rgba(177,133,255,.14),transparent 70%),radial-gradient(800px 500px at 100% 0%,rgba(90,184,255,.11),transparent 70%),var(--bg);background-attachment:fixed;line-height:1.45;}
++body::before{display:none;}
++nav{background:rgba(11,13,23,.82);padding:10px 24px;}
++.nav-logo{font-size:18px;padding:0;}
++.nav-tabs{gap:6px;scrollbar-width:none;}
++.tab{font-size:11px;padding:10px 14px;margin:0;border:1px solid transparent;border-radius:999px;}
++.tab:hover{background:var(--card);}
++.tab.active{background:rgba(255,215,94,.12);border-color:rgba(255,215,94,.35);}
++.page{max-width:1080px;padding-top:36px;}
++.page h2{font-size:30px;}
++.psub{font-family:var(--mono);font-size:13px;color:var(--muted);margin-bottom:28px;}
++.slabel{font-size:11px;}
++.card,.card-sm,.sc,.wd,.side-card,.pomo-main,.pcard,.li,.modal-box{background:linear-gradient(160deg,#1b1f37,var(--card) 60%);box-shadow:0 10px 30px rgba(0,0,0,.22);}
++.card,.side-card,.sc,.pcard{border-radius:18px;}
++.sc{padding:20px;}
++.sc::before{height:3px;}
++.sv{font-size:32px;}
++.sl,.ss,.bl,.wdn{font-size:11px;}
++.wd{padding:14px 6px;border-radius:14px;}
++.wd.studied{background:rgba(78,226,168,.1);border-color:rgba(78,226,168,.45);}
++.wd.today{border-color:var(--y);box-shadow:0 0 0 1px var(--y);}
++.bar-chart{height:96px;}
++.pill{font-size:11px;color:var(--text);}
++.li{padding:14px 18px;border-radius:14px;}
++.lit{font-size:13px;}
++.ldel{color:var(--muted);}
++.pomo-main{border-radius:24px;padding:32px;}
++.mtab,.auth-btn{font-size:11px;}
++.ring-wrap{width:270px;height:270px;}
++.ring-wrap svg{width:100%;height:100%;filter:drop-shadow(0 0 14px rgba(255,215,94,.18));}
++.ptime{font-size:60px;line-height:1;}
++.pbtn{width:56px;height:56px;}
++.pbtn.play{width:72px;height:72px;font-size:22px;box-shadow:0 8px 24px rgba(255,215,94,.28);}
++.pbtn.ctrl{color:var(--text);}
++.btn{box-shadow:0 6px 18px rgba(0,0,0,.25);}
++.fg label{font-size:11px;}
++.pcard:hover{transform:none;}
++.topic{font-size:11px;padding:5px 11px;border-radius:999px;}
++.progbar{height:7px;border-radius:999px;margin-top:14px;}
++button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--b);outline-offset:2px;}
++
++@media(max-width:700px){
++  nav{flex-wrap:wrap;justify-content:space-between;row-gap:8px;padding:10px 12px;}
++  .nav-tabs{order:3;flex:1 0 100%;}
++  .tab{padding:9px 11px;font-size:10px;}
++  .page{padding:24px 14px 80px;}
++  .page h2{font-size:25px;}
++  .pomo-main{padding:22px 14px;}
++  #week-sched{grid-template-columns:repeat(4,1fr)!important;}
++  #plan-milestones{grid-template-columns:1fr!important;}
++}
+ </style>
+ </head>
+ <body>
+@@ -1129,7 +1187,7 @@ function addLog() {
+ }
+ 
+ // ===== DASHBOARD =====
+-const C = { y: '#f0e040', b: '#40b4f0', g: '#40e0a0', r: '#f06060', p: '#a060f0', muted: '#6060a0' };
++const C = { y: '#ffd75e', b: '#5ab8ff', g: '#4ee2a8', r: '#ff6b7a', p: '#b185ff', o: '#ffa257', muted: '#959bc4' };
+ 
+ function renderDash() {
+   if (!currentUser) {
+@@ -1396,8 +1454,8 @@ function renderPlano() {
+     return `<div class="phase">
+       <div class="ptl"><div class="pdot"></div>${i < plan.phases.length - 1 ? '<div class="pline" style="min-height:55px;"></div>' : ''}</div>
+       <div class="pcard">
+-        <div class="phrow"><span class="pbadge2">${p.label}</span><span style="font-family:var(--mono);font-size:9px;padding:2px 8px;border-radius:100px;background:rgba(255,255,255,.04);color:var(--muted);">${p.track}</span><span class="ptime">${p.time}</span>${editBtn}</div>
+-        <div class="ptitle">${p.title}</div><div class="psub">${p.subtitle}</div>
++        <div class="phrow"><span class="pbadge2">${p.label}</span><span style="font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:100px;background:rgba(255,255,255,.04);color:var(--muted);">${p.track}</span><span class="ph-time">${p.time}</span>${editBtn}</div>
++        <div class="ptitle">${p.title}</div><div class="ph-sub">${p.subtitle}</div>
+         <div class="topics">${tops}</div>
+         <div class="progbar"><div class="progfill" style="width:${prog}%"></div></div>
+       </div></div>`;
