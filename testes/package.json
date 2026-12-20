@@ -3,7 +3,7 @@
   "private": true,
   "description": "Testes do Study Tracker com dados de teste. Não usam o Firebase de verdade.",
   "scripts": {
-    "test": "node --test app.test.js",
+    "test": "node --test app.test.js foco.test.js",
     "test:regras": "firebase emulators:exec --only firestore --project demo-study-tracker \"node --test regras.test.js\""
   },
   "devDependencies": {

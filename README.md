@@ -7,7 +7,7 @@ Aplicativo pessoal de rastreamento de estudos. SPA contida em um único arquivo 
 ## Funcionalidades
 
 ### Dashboard
-- Horas estudadas na semana atual com meta configurável
+- Horas estudadas na semana atual com barra de progresso da meta semanal (padrão 10h, ajustável em Plano → ⚙ configurar)
 - Dias estudados e sequência (streak) de dias consecutivos
 - Mapa da semana com indicadores visuais por dia
 - Gráfico de barras dos últimos 7 dias
@@ -21,7 +21,13 @@ Aplicativo pessoal de rastreamento de estudos. SPA contida em um único arquivo 
 - Pular (⏭) não conta como ciclo concluído: no foco, grava só os minutos realmente estudados
 - Datas sempre no horário de Brasília (`America/Sao_Paulo`), mesmo estudando à noite ou com o aparelho em outro fuso
 - **Nota rápida pós-ciclo:** modal que abre ao concluir uma sessão para registrar aprendizados, dificuldades e próximos passos
-- Notificação do navegador ao fim do ciclo
+- **Meta da sessão:** escolha quantos ciclos a sessão terá (ou sem limite). Ao cumprir, o timer para no foco, mostra o resumo da sessão e não emenda outra pausa
+- **Som e aviso ao terminar cada fase** (foco e pausa): som curto gerado no navegador e notificação quando a aba está em segundo plano. Dá para desligar
+- **Modo foco:** tela cheia só com o tempo, o tema e a meta da sessão (botão ⛶ ou tecla F)
+- **Atalhos:** Espaço inicia ou pausa, F abre o modo foco, Esc sai
+- Tempos, trilha, tema, meta da sessão e som ficam guardados neste aparelho (localStorage)
+- "Foco hoje" e "Semana" vêm dos registros salvos, então não zeram ao recarregar a página
+- Aviso antes de fechar a aba no meio de um ciclo de foco
 - Tempo restante exibido no título da aba do navegador
 
 ### Player Lo-fi
@@ -134,7 +140,7 @@ Ficam na pasta `testes/` e usam só dados de teste: o Firebase de verdade nunca 
 ```bash
 cd testes
 npm install
-npm test              # gravação, plano, Pomodoro e datas (Firebase falso em memória)
+npm test              # gravação, plano, Pomodoro, datas e foco (Firebase falso em memória)
 npm run test:regras   # regra do Firestore deste README no emulador local (precisa de Java)
 ```
 

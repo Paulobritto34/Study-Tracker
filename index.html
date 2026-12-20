@@ -306,6 +306,31 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   #week-sched{grid-template-columns:repeat(4,1fr)!important;}
   #plan-milestones{grid-template-columns:1fr!important;}
 }
+
+/* foco: meta da sessão, modo foco, meta semanal */
+.sess-row{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center;margin:-6px 0 14px;}
+.sess-row strong{color:var(--y);font-weight:500;}
+.sess-row button{background:none;border:none;color:var(--muted);font-family:var(--mono);font-size:10px;text-decoration:underline;cursor:pointer;margin-left:6px;}
+.sess-row button:hover{color:var(--text);}
+.focus-btn{display:block;margin:0 auto 18px;font-family:var(--mono);font-size:11px;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--border2);color:var(--text);cursor:pointer;}
+.focus-btn:hover{border-color:var(--y);color:var(--y);}
+.chk{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:10px;cursor:pointer;}
+.chk input{accent-color:var(--y);width:15px;height:15px;}
+.goal-bar{height:5px;border-radius:999px;background:var(--border2);margin-top:8px;overflow:hidden;}
+.goal-bar div{height:100%;background:var(--y);border-radius:999px;transition:width .4s;}
+#focus-mode{position:fixed;inset:0;z-index:150;background:radial-gradient(700px 400px at 50% 30%,rgba(255,215,94,.07),transparent 70%),var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;}
+#focus-mode.open{display:flex;}
+#focus-mode.brk{background:radial-gradient(700px 400px at 50% 30%,rgba(78,226,168,.08),transparent 70%),var(--bg);}
+.fm-label{font-family:var(--mono);font-size:13px;letter-spacing:.25em;text-transform:uppercase;color:var(--muted);}
+.fm-time{font-family:var(--mono);font-size:min(28vw,180px);font-weight:500;line-height:1;color:var(--y);}
+#focus-mode.brk .fm-time{color:var(--g);}
+.fm-tema{font-size:20px;font-weight:700;max-width:700px;word-break:break-word;}
+.fm-sess{font-family:var(--mono);font-size:12px;color:var(--muted);}
+.fm-ctrls{display:flex;gap:12px;align-items:center;margin-top:8px;}
+.fm-exit{position:absolute;top:18px;right:18px;font-family:var(--mono);font-size:11px;padding:7px 12px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid var(--border2);color:var(--muted);cursor:pointer;}
+.fm-exit:hover{color:var(--text);}
+.fm-hint{position:absolute;bottom:18px;font-family:var(--mono);font-size:10px;color:var(--muted);opacity:.7;}
+.sess-sum{font-family:var(--mono);font-size:12px;color:var(--text);background:rgba(255,215,94,.08);border:1px solid rgba(255,215,94,.3);border-radius:10px;padding:10px 12px;margin-bottom:12px;line-height:1.6;}
 </style>
 </head>
 <body>
@@ -332,7 +357,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   <p class="psub">Semana atual · acompanhamento da sua trilha</p>
   <div id="dash-content">
     <div class="stat-grid">
-      <div class="sc y"><div class="sl">Horas esta semana</div><div class="sv" id="sw-hours">0h</div><div class="ss">meta: 10h / semana</div></div>
+      <div class="sc y"><div class="sl">Horas esta semana</div><div class="sv" id="sw-hours">0h</div><div class="ss" id="sw-goal">meta: 10h / semana</div><div class="goal-bar"><div id="sw-goal-bar" style="width:0%"></div></div></div>
       <div class="sc b"><div class="sl">Dias estudados</div><div class="sv" id="sw-days">0</div><div class="ss">de 6 dias úteis</div></div>
       <div class="sc g"><div class="sl">Total acumulado</div><div class="sv" id="sw-total">0h</div><div class="ss">desde o início</div></div>
       <div class="sc p"><div class="sl">Sequência</div><div class="sv" id="sw-streak">0🔥</div><div class="ss">dias consecutivos</div></div>
@@ -361,6 +386,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <button class="mtab" id="mlb" onclick="setMode('longbreak')">Pausa Longa</button>
       </div>
       <div class="rounds-row" id="rounds-row"></div>
+      <div class="sess-row" id="sess-row"></div>
       <div class="ring-wrap">
         <svg width="210" height="210" viewBox="0 0 210 210">
           <circle class="rbg" cx="105" cy="105" r="92"/>
@@ -376,10 +402,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <button class="pbtn play" id="playbtn" onclick="toggleTimer()">▶</button>
         <button class="pbtn ctrl" onclick="resetTimer()" title="Resetar">↺</button>
       </div>
+      <button class="focus-btn" onclick="openFocusMode()" title="Tela limpa só com o tempo (atalho: F)">⛶ Modo foco</button>
       <div class="pinfo">
         <div class="pir"><span class="pil">Foco hoje</span><span class="piv ac" id="pi-today">0min</span></div>
         <div class="pir"><span class="pil">Ciclos hoje</span><span class="piv" id="pi-rounds">0</span></div>
         <div class="pir"><span class="pil">Trilha ativa</span><span class="piv" id="pi-trilha">—</span></div>
+        <div class="pir"><span class="pil">Semana</span><span class="piv" id="pi-week">—</span></div>
       </div>
     </div>
 
@@ -393,6 +421,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
           <div class="fg"><label>Pausa longa (min)</label><input type="number" id="slb" value="15" min="1" max="120"></div>
           <div class="fg"><label>Ciclos p/ longa</label><input type="number" id="sr" value="4" min="1" max="10"></div>
         </div>
+        <div class="fg" style="margin-top:10px;"><label>🎯 Meta da sessão</label>
+          <select id="ssess" onchange="setSessionGoal(this.value)"></select>
+        </div>
+        <label class="chk"><input type="checkbox" id="ssound" checked onchange="setSound(this.checked)"> 🔔 Som e aviso ao terminar cada fase</label>
         <button class="btn-apply" onclick="applySettings()">Aplicar configurações</button>
       </div>
 
@@ -400,7 +432,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       <div class="side-card">
         <h3>💾 Sessão a salvar</h3>
         <div class="fg"><label>Trilha</label>
-          <select id="ptrilha">
+          <select id="ptrilha" onchange="savePrefs();updateInfo()">
             <option value="Full Stack">Full Stack (Hashtag)</option>
             <option value="Power Platform">Power Platform (Hashtag)</option>
             <option value="Projeto Prático">Projeto Prático</option>
@@ -408,7 +440,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
             <option value="Outros">✦ Outros (livre)</option>
           </select>
         </div>
-        <div class="fg"><label>Tema</label><input type="text" id="ptema" placeholder="ex: JS — Arrays e objetos"></div>
+        <div class="fg"><label>Tema</label><input type="text" id="ptema" placeholder="ex: JS — Arrays e objetos" oninput="savePrefs()"></div>
         <p style="font-family:var(--mono);font-size:10px;color:var(--muted);line-height:1.5;margin-top:6px;">A cada ciclo de foco concluído, as horas são somadas e salvas automaticamente com 🍅.</p>
       </div>
 
@@ -558,11 +590,26 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 <div class="toast" id="toast"></div>
 
+<!-- MODO FOCO: tela limpa só com o tempo -->
+<div id="focus-mode" role="dialog" aria-label="Modo foco">
+  <button class="fm-exit" onclick="closeFocusMode()">Sair (Esc)</button>
+  <div class="fm-label" id="fm-label">Foco</div>
+  <div class="fm-time" id="fm-time">25:00</div>
+  <div class="fm-tema" id="fm-tema"></div>
+  <div class="fm-sess" id="fm-sess"></div>
+  <div class="fm-ctrls">
+    <button class="pbtn ctrl" onclick="skipSession()" title="Pular">⏭</button>
+    <button class="pbtn play" id="fm-play" onclick="toggleTimer()">▶</button>
+  </div>
+  <div class="fm-hint">Espaço: iniciar ou pausar · Esc: sair</div>
+</div>
+
 <!-- MODAL: NOTA RÁPIDA PÓS-POMODORO -->
 <div class="modal-overlay" id="quick-note-modal" onclick="if(event.target===this)closeQuickNote()">
   <div class="modal-box" style="max-width:400px;">
     <button class="modal-close" onclick="closeQuickNote()">×</button>
-    <h3>🍅 Ciclo completo!</h3>
+    <h3 id="qn-title">🍅 Ciclo completo!</h3>
+    <div class="sess-sum" id="qn-sum" style="display:none;"></div>
     <p class="modal-sub">O que você aprendeu nessa sessão?</p>
     <div class="fg">
       <textarea id="quick-note-text" rows="4" placeholder="Insights, dificuldades, próximos passos..." style="resize:vertical;min-height:90px;"></textarea>
@@ -606,6 +653,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <p class="modal-sub">Título, marcos de tempo e rotina semanal</p>
     <div class="fg"><label>Título do plano</label><input id="ps-title" placeholder="Seu Plano de Estudos"></div>
     <div class="fg" style="margin-top:10px;"><label>Subtítulo</label><input id="ps-subtitle" placeholder="Full Stack + Power Platform · 8 meses"></div>
+    <div class="fg" style="margin-top:10px;"><label>Meta semanal (horas)</label><input id="ps-goal" type="number" min="1" max="80" step="0.5" placeholder="10"></div>
     <div style="margin-top:20px;">
       <div class="slabel">marcos de tempo</div>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
@@ -942,8 +990,136 @@ function streak(logs) {
 }
 
 // ===== POMODORO =====
-const P = { mode: 'focus', running: false, fm: 25, bm: 5, lbm: 15, rpl: 4, total: 25*60, rem: 25*60, comp: 0, todaySecs: 0, todayRounds: 0, cycleSecs: 0, iv: null, endAt: 0 };
+const P = { mode: 'focus', running: false, fm: 25, bm: 5, lbm: 15, rpl: 4, total: 25*60, rem: 25*60, comp: 0, todaySecs: 0, todayRounds: 0, cycleSecs: 0, iv: null, endAt: 0,
+  sessGoal: 0, sessDone: 0, sessSecs: 0, sound: true };
 const PAGE_TITLE = document.title;
+
+// ===== FOCO: preferências, som, aviso, meta da sessão, modo foco =====
+// Preferências e contagem do dia ficam só neste aparelho (localStorage); nada disso vai para o Firebase.
+const PREFS_KEY = 'st-pomo-prefs', DAY_KEY = 'st-pomo-day';
+function loadPrefs() {
+  let pr = {};
+  try { pr = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {}; } catch {}
+  const num = (v, d, max) => { v = +v; return v >= 1 && v <= max ? v : d; };
+  P.fm = num(pr.fm, 25, 120); P.bm = num(pr.bm, 5, 60); P.lbm = num(pr.lbm, 15, 120); P.rpl = num(pr.rpl, 4, 10);
+  P.sessGoal = +pr.sessGoal >= 0 && +pr.sessGoal <= 12 ? Math.floor(+pr.sessGoal) : 0;
+  P.sound = pr.sound !== false;
+  document.getElementById('sf').value = P.fm; document.getElementById('sb').value = P.bm;
+  document.getElementById('slb').value = P.lbm; document.getElementById('sr').value = P.rpl;
+  const tr = document.getElementById('ptrilha');
+  if (pr.trilha && [...tr.options].some(o => o.value === pr.trilha)) tr.value = pr.trilha;
+  if (typeof pr.tema === 'string') document.getElementById('ptema').value = pr.tema;
+  document.getElementById('ssound').checked = P.sound;
+  try {
+    const d = JSON.parse(localStorage.getItem(DAY_KEY) || '{}') || {};
+    if (d.date === today()) { P.todayRounds = +d.rounds || 0; P.sessDone = +d.sessDone || 0; P.sessSecs = +d.sessSecs || 0; }
+  } catch {}
+  P.total = P.fm * 60; P.rem = P.total;
+  renderSessOptions();
+}
+function savePrefs() {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ fm: P.fm, bm: P.bm, lbm: P.lbm, rpl: P.rpl, sessGoal: P.sessGoal, sound: P.sound,
+      trilha: document.getElementById('ptrilha').value, tema: document.getElementById('ptema').value }));
+  } catch {}
+}
+function saveDay() {
+  try { localStorage.setItem(DAY_KEY, JSON.stringify({ date: today(), rounds: P.todayRounds, sessDone: P.sessDone, sessSecs: P.sessSecs })); } catch {}
+}
+
+function renderSessOptions() {
+  const sel = document.getElementById('ssess');
+  const opts = [0, 1, 2, 3, 4, 5, 6, 8];
+  if (!opts.includes(P.sessGoal)) opts.push(P.sessGoal);
+  sel.innerHTML = opts.sort((a, b) => a - b).map(n => {
+    if (!n) return `<option value="0">Sem limite</option>`;
+    const m = n * P.fm, t = m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${m} min`;
+    return `<option value="${n}">${n} ciclo${n > 1 ? 's' : ''} · ${t} de foco</option>`;
+  }).join('');
+  sel.value = String(P.sessGoal);
+}
+function setSessionGoal(v) {
+  P.sessGoal = Math.max(0, Math.floor(+v) || 0);
+  savePrefs(); renderSess();
+}
+function resetSession() {
+  P.sessDone = 0; P.sessSecs = 0; saveDay(); renderSess();
+}
+function sessText() {
+  const done = P.sessDone, goal = P.sessGoal, mins = Math.floor(P.sessSecs / 60);
+  if (!goal) return done ? `Sessão livre · ${done} ciclo${done > 1 ? 's' : ''} · ${mins} min de foco` : 'Sessão livre · sem meta de tempo';
+  const left = Math.max(0, goal - done);
+  return `Meta da sessão: ${Math.min(done, goal)} de ${goal} ciclos` + (left ? ` · falta${left > 1 ? 'm' : ''} ${left}` : '');
+}
+function renderSess() {
+  const el = document.getElementById('sess-row');
+  if (el) el.innerHTML = esc(sessText()) + (P.sessDone || P.sessSecs >= 60 ? '<button onclick="resetSession()" title="Começar a contagem da sessão do zero">zerar</button>' : '');
+  const fs = document.getElementById('fm-sess'); if (fs) fs.textContent = sessText();
+}
+
+// Som curto gerado no navegador (sem arquivo externo). O áudio é liberado no clique em ▶.
+let _actx = null;
+function unlockAudio() {
+  try { if (!_actx) _actx = new (window.AudioContext || window.webkitAudioContext)(); if (_actx.state === 'suspended') _actx.resume(); } catch { _actx = null; }
+}
+function chime(kind) {
+  if (!P.sound || !_actx) return;
+  try {
+    const notes = kind === 'focus' ? [660, 880, 1320] : kind === 'session' ? [523, 659, 784, 1047] : [880, 660];
+    const t0 = _actx.currentTime + 0.05;
+    notes.forEach((f, i) => {
+      const o = _actx.createOscillator(), g = _actx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      const t = t0 + i * 0.22;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+      o.connect(g); g.connect(_actx.destination); o.start(t); o.stop(t + 0.55);
+    });
+  } catch {}
+}
+function askNotifyPermission() {
+  try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch {}
+}
+function notify(title, body) {
+  if (!P.sound) return;
+  try {
+    if ('Notification' in window && Notification.permission === 'granted' && document.hidden)
+      new Notification(title, { body, tag: 'study-tracker', icon: 'icon/acompanhar.png' });
+  } catch {}
+}
+function setSound(on) {
+  P.sound = !!on; savePrefs();
+  if (P.sound) { unlockAudio(); askNotifyPermission(); chime('break'); }
+}
+
+// Modo foco: tela limpa com o tempo, o tema e a meta da sessão
+function openFocusMode() {
+  document.getElementById('focus-mode').classList.add('open');
+  updateUI();
+  try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch {}
+}
+function closeFocusMode() {
+  document.getElementById('focus-mode').classList.remove('open');
+  try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch {}
+}
+function focusModeOpen() { return document.getElementById('focus-mode').classList.contains('open'); }
+
+document.addEventListener('keydown', e => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tag) || e.target.isContentEditable) return;
+  if (document.querySelector('.modal-overlay.open')) return;
+  const onPomo = document.getElementById('page-pomodoro').classList.contains('active');
+  if (e.key === 'Escape' && focusModeOpen()) { closeFocusMode(); return; }
+  if (!onPomo && !focusModeOpen()) return;
+  if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); toggleTimer(); }
+  else if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) { focusModeOpen() ? closeFocusMode() : openFocusMode(); }
+});
+// Sair da tela cheia pelo Esc do navegador também fecha o modo foco
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && focusModeOpen()) closeFocusMode(); });
+
+// Avisa antes de fechar ou recarregar a aba no meio de um ciclo de foco
+window.addEventListener('beforeunload', e => {
+  if (P.running && P.mode === 'focus') { e.preventDefault(); e.returnValue = ''; }
+});
 
 // O relógio roda em um Worker porque o navegador atrasa timers de abas em segundo plano.
 function startTicker() {
@@ -975,6 +1151,7 @@ function applySettings() {
   P.bm = +document.getElementById('sb').value || 5;
   P.lbm = +document.getElementById('slb').value || 15;
   P.rpl = +document.getElementById('sr').value || 4;
+  savePrefs(); renderSessOptions(); renderRounds();
   resetTimer(); toast('✓ Configurações aplicadas');
 }
 
@@ -998,6 +1175,7 @@ function toggleTimer() {
     document.getElementById('playbtn').classList.remove('on');
     document.getElementById('pomo-dot').classList.remove('on');
   } else {
+    unlockAudio(); askNotifyPermission(); savePrefs();
     P.running = true;
     document.getElementById('playbtn').textContent = '⏸';
     document.getElementById('playbtn').classList.add('on');
@@ -1012,7 +1190,7 @@ function tick() {
   if (!P.running) return;
   const rem = Math.max(0, Math.ceil((P.endAt - Date.now()) / 1000));
   if (rem === P.rem) return;
-  if (P.mode === 'focus') { P.todaySecs += P.rem - rem; P.cycleSecs += P.rem - rem; }
+  if (P.mode === 'focus') { P.todaySecs += P.rem - rem; P.cycleSecs += P.rem - rem; P.sessSecs += P.rem - rem; }
   P.rem = rem; updateUI();
   if (P.rem <= 0) complete();
 }
@@ -1023,16 +1201,26 @@ function complete() {
   document.getElementById('playbtn').classList.remove('on');
   document.getElementById('pomo-dot').classList.remove('on');
   if (P.mode === 'focus') {
-    P.comp++; P.todayRounds++;
+    P.comp++; P.todayRounds++; P.sessDone++;
     autoSave(P.fm / 60);
-    try { new Notification('🍅 Pomodoro!', { body: 'Hora de descansar.' }); } catch {}
+    if (P.sessGoal && P.sessDone >= P.sessGoal) {
+      // meta da sessão cumprida: para aqui, sem emendar outra pausa e outro ciclo
+      const sum = { cycles: P.sessDone, mins: Math.floor(P.sessSecs / 60) };
+      P.sessDone = 0; P.sessSecs = 0;
+      chime('session'); notify('🎯 Sessão concluída!', `${sum.cycles} ciclos · ${sum.mins} min de foco. Hora de parar.`);
+      setMode('focus'); saveDay(); renderRounds(); updateInfo(); renderSess();
+      openQuickNote(sum);
+      return;
+    }
+    chime('focus'); notify('🍅 Ciclo concluído!', 'Hora de descansar.');
     if (P.comp % P.rpl === 0) setMode('longbreak'); else setMode('break');
     openQuickNote();
   } else {
+    chime('break'); notify('⏰ Pausa terminada', 'Hora de voltar ao foco.');
     toast('⏰ Pausa terminada! Foco!', 'var(--y)');
     setMode('focus');
   }
-  renderRounds(); updateInfo();
+  saveDay(); renderRounds(); updateInfo(); renderSess();
 }
 
 function autoSave(focusHours) {
@@ -1049,7 +1237,17 @@ function autoSave(focusHours) {
   saveLog(log); updateInfo();
 }
 
-function openQuickNote() {
+function openQuickNote(sessionSummary) {
+  const sumEl = document.getElementById('qn-sum');
+  if (sessionSummary) {
+    document.getElementById('qn-title').textContent = '🎯 Sessão concluída!';
+    const tema = document.getElementById('ptema').value.trim();
+    sumEl.innerHTML = `${sessionSummary.cycles} ciclo${sessionSummary.cycles > 1 ? 's' : ''} · ${sessionSummary.mins} min de foco${tema ? ' · ' + esc(tema) : ''}<br>Meta cumprida. Hora de parar e descansar.`;
+    sumEl.style.display = '';
+  } else {
+    document.getElementById('qn-title').textContent = '🍅 Ciclo completo!';
+    sumEl.style.display = 'none';
+  }
   document.getElementById('quick-note-text').value = '';
   document.getElementById('quick-note-modal').classList.add('open');
   setTimeout(() => document.getElementById('quick-note-text').focus(), 100);
@@ -1095,7 +1293,7 @@ function skipSession() {
   } else {
     setMode('focus');
   }
-  renderRounds(); updateInfo();
+  saveDay(); renderRounds(); updateInfo(); renderSess();
 }
 
 function updateUI() {
@@ -1109,12 +1307,36 @@ function updateUI() {
   const ring = document.getElementById('ring');
   ring.style.strokeDashoffset = circ - offset;
   ring.style.stroke = isFocus ? 'var(--y)' : 'var(--g)';
+  const fm = document.getElementById('focus-mode');
+  if (fm) {
+    document.getElementById('fm-time').textContent = `${m}:${s}`;
+    document.getElementById('fm-label').textContent = document.getElementById('pmlbl').textContent;
+    document.getElementById('fm-tema').textContent = document.getElementById('ptema').value.trim();
+    document.getElementById('fm-play').textContent = P.running ? '⏸' : '▶';
+    document.getElementById('fm-play').classList.toggle('on', P.running);
+    fm.classList.toggle('brk', !isFocus);
+  }
   updateInfo();
+  renderSess();
   updateTitle();
 }
 
+function weeklyGoal() { const g = +(_plan && _plan.weeklyGoal); return g > 0 ? g : 10; }
 function updateInfo() {
-  const mins = Math.floor(P.todaySecs / 60);
+  // logado: soma os registros 🍅 de hoje (sobrevive a recarregar a página) + o ciclo em andamento
+  let mins = Math.floor(P.todaySecs / 60);
+  if (currentUser) {
+    const saved = getLogs().filter(l => l.pomo && l.date === today()).reduce((a, l) => a + (+l.hours || 0), 0);
+    mins = Math.round(saved * 60) + (P.mode === 'focus' ? Math.floor(P.cycleSecs / 60) : 0);
+  }
+  const wk = document.getElementById('pi-week');
+  if (wk) {
+    if (currentUser) {
+      const wd = getWeekDates();
+      const wh = getLogs().filter(l => wd.includes(l.date)).reduce((a, l) => a + (+l.hours || 0), 0);
+      wk.textContent = `${fh(+wh.toFixed(1))} de ${fh(weeklyGoal())}`;
+    } else wk.textContent = '—';
+  }
   document.getElementById('pi-today').textContent = mins >= 60 ? (mins / 60).toFixed(1) + 'h' : mins + 'min';
   document.getElementById('pi-rounds').textContent = P.todayRounds;
   document.getElementById('pi-trilha').textContent = document.getElementById('ptrilha').value || '—';
@@ -1236,7 +1458,7 @@ function renderDash() {
   if (!document.getElementById('sw-hours')) {
     document.getElementById('dash-content').innerHTML = `
       <div class="stat-grid">
-        <div class="sc y"><div class="sl">Horas esta semana</div><div class="sv" id="sw-hours">0h</div><div class="ss">meta: 10h / semana</div></div>
+        <div class="sc y"><div class="sl">Horas esta semana</div><div class="sv" id="sw-hours">0h</div><div class="ss" id="sw-goal">meta: 10h / semana</div><div class="goal-bar"><div id="sw-goal-bar" style="width:0%"></div></div></div>
         <div class="sc b"><div class="sl">Dias estudados</div><div class="sv" id="sw-days">0</div><div class="ss">de 6 dias úteis</div></div>
         <div class="sc g"><div class="sl">Total acumulado</div><div class="sv" id="sw-total">0h</div><div class="ss">desde o início</div></div>
         <div class="sc p"><div class="sl">Sequência</div><div class="sv" id="sw-streak">0🔥</div><div class="ss">dias consecutivos</div></div>
@@ -1253,6 +1475,9 @@ function renderDash() {
   const wl = logs.filter(l => wd.includes(l.date));
   const wh = wl.reduce((a, l) => a + l.hours, 0);
   document.getElementById('sw-hours').textContent = fh(wh);
+  const goal = weeklyGoal(), gp = Math.min(100, Math.round(wh / goal * 100));
+  document.getElementById('sw-goal').textContent = `meta: ${fh(goal)} / semana · ${gp}%`;
+  document.getElementById('sw-goal-bar').style.width = gp + '%';
   document.getElementById('sw-days').textContent = new Set(wl.map(l => l.date)).size;
   document.getElementById('sw-total').textContent = fh(logs.reduce((a, l) => a + l.hours, 0));
   document.getElementById('sw-streak').textContent = streak(logs) + '🔥';
@@ -1358,7 +1583,7 @@ async function loadPlan() {
     _plan = null;
     toast('Não foi possível carregar o plano', 'var(--r)');
   }
-  renderPlano();
+  renderPlano(); renderDash(); updateInfo();
 }
 
 async function savePlan() {
@@ -1469,6 +1694,7 @@ function openPlanSettings() {
   const plan = _plan || getDefaultPlan();
   document.getElementById('ps-title').value = plan.title;
   document.getElementById('ps-subtitle').value = plan.subtitle;
+  document.getElementById('ps-goal').value = plan.weeklyGoal || 10;
   plan.milestones.forEach((m, i) => {
     document.getElementById('ps-ms-time-' + i).value = m.time;
     document.getElementById('ps-ms-desc-' + i).value = m.desc;
@@ -1488,6 +1714,8 @@ function savePlanSettings() {
   if (!_plan) return;
   _plan.title = document.getElementById('ps-title').value.trim() || _plan.title;
   _plan.subtitle = document.getElementById('ps-subtitle').value.trim();
+  const goal = +document.getElementById('ps-goal').value;
+  if (goal > 0 && goal <= 80) _plan.weeklyGoal = goal;
   _plan.milestones = _plan.milestones.map((m, i) => ({
     time: document.getElementById('ps-ms-time-' + i).value.trim() || m.time,
     desc: document.getElementById('ps-ms-desc-' + i).value.trim()
@@ -1497,7 +1725,7 @@ function savePlanSettings() {
     emoji: document.getElementById('ps-day-emoji-' + i).value.trim() || d.emoji,
     activity: document.getElementById('ps-day-activity-' + i).value.trim() || d.activity
   }));
-  savePlan(); renderPlano(); closePlanSettings();
+  savePlan(); renderPlano(); renderDash(); updateInfo(); closePlanSettings();
 }
 
 function renderPlano() {
@@ -1573,8 +1801,8 @@ function renderPlano() {
 
 // ===== INIT =====
 document.getElementById('inp-date').value = today();
+loadPrefs();
 renderPresets(); renderRounds(); updateUI(); renderDash(); renderPlano();
-if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
 initFirebase();
 </script>
 </body>
