@@ -312,7 +312,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .sess-row strong{color:var(--y);font-weight:500;}
 .sess-row button{background:none;border:none;color:var(--muted);font-family:var(--mono);font-size:10px;text-decoration:underline;cursor:pointer;margin-left:6px;}
 .sess-row button:hover{color:var(--text);}
-.focus-btn{display:block;margin:0 auto 18px;font-family:var(--mono);font-size:11px;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--border2);color:var(--text);cursor:pointer;}
+.pomo-extra{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:18px;}
+.focus-btn{display:block;margin:0;font-family:var(--mono);font-size:11px;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--border2);color:var(--text);cursor:pointer;}
 .focus-btn:hover{border-color:var(--y);color:var(--y);}
 .chk{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:10px;cursor:pointer;}
 .chk input{accent-color:var(--y);width:15px;height:15px;}
@@ -402,7 +403,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <button class="pbtn play" id="playbtn" onclick="toggleTimer()">▶</button>
         <button class="pbtn ctrl" onclick="resetTimer()" title="Resetar">↺</button>
       </div>
-      <button class="focus-btn" onclick="openFocusMode()" title="Tela limpa só com o tempo (atalho: F)">⛶ Modo foco</button>
+      <div class="pomo-extra">
+        <button class="focus-btn" onclick="openFocusMode()" title="Tela limpa só com o tempo (atalho: F)">⛶ Modo foco</button>
+        <button class="focus-btn" id="pip-btn" onclick="openPip()" title="Janelinha com o tempo por cima das outras janelas (atalho: P)">⧉ Timer flutuante</button>
+      </div>
       <div class="pinfo">
         <div class="pir"><span class="pil">Foco hoje</span><span class="piv ac" id="pi-today">0min</span></div>
         <div class="pir"><span class="pil">Ciclos hoje</span><span class="piv" id="pi-rounds">0</span></div>
@@ -1112,9 +1116,66 @@ document.addEventListener('keydown', e => {
   if (!onPomo && !focusModeOpen()) return;
   if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); toggleTimer(); }
   else if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) { focusModeOpen() ? closeFocusMode() : openFocusMode(); }
+  else if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey && !e.altKey && pipSupported()) { _pipWin ? closePip() : openPip(); }
 });
 // Sair da tela cheia pelo Esc do navegador também fecha o modo foco
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && focusModeOpen()) closeFocusMode(); });
+
+// ===== TIMER FLUTUANTE (Document Picture-in-Picture: Chrome e Edge no computador) =====
+let _pipWin = null;
+function pipSupported() { return 'documentPictureInPicture' in window; }
+const PIP_CSS = `
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;}
+body{background:#0b0d17;color:#eef0fb;font-family:'DM Mono',ui-monospace,Consolas,monospace;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px;user-select:none;}
+body.brk{background:#0d1a17;}
+.lbl{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#959bc4;}
+.time{font-size:min(22vw,64px);font-weight:500;line-height:1;color:#ffd75e;}
+body.brk .time{color:#4ee2a8;}
+.tema{font-size:11px;color:#959bc4;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ctrls{display:flex;gap:8px;margin-top:2px;}
+button{border:none;border-radius:50%;width:34px;height:34px;font-size:14px;cursor:pointer;background:#343a5e;color:#eef0fb;}
+button.play{background:#ffd75e;color:#0a0a10;}
+button.play.on{background:#ff6b7a;}
+.aviso{font-size:10px;color:#ffa257;min-height:12px;text-align:center;}`;
+
+async function openPip() {
+  if (!pipSupported()) { toast('O timer flutuante funciona no Chrome ou no Edge do computador', 'var(--o)'); return; }
+  if (_pipWin) { try { _pipWin.focus(); } catch {} return; }
+  let pw;
+  try { pw = await window.documentPictureInPicture.requestWindow({ width: 240, height: 170 }); }
+  catch (e) { console.warn('PiP:', e); toast('Não foi possível abrir o timer flutuante', 'var(--r)'); return; }
+  const d = pw.document;
+  d.title = 'Study Tracker';
+  const st = d.createElement('style'); st.textContent = PIP_CSS; d.head.appendChild(st);
+  d.body.innerHTML = '<div class="lbl" id="pip-lbl">Foco</div><div class="time" id="pip-time">25:00</div><div class="tema" id="pip-tema"></div>' +
+    '<div class="ctrls"><button id="pip-skip" title="Pular">⏭</button><button class="play" id="pip-play" title="Iniciar ou pausar">▶</button></div><div class="aviso" id="pip-aviso"></div>';
+  d.getElementById('pip-play').addEventListener('click', pipToggle);
+  d.getElementById('pip-skip').addEventListener('click', () => skipSession());
+  d.addEventListener('keydown', e => { if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); pipToggle(); } });
+  pw.addEventListener('pagehide', () => { if (_pipWin === pw) _pipWin = null; });
+  _pipWin = pw;
+  updateUI();
+}
+// no flutuante o aviso de tema vazio aparece na própria janelinha
+function pipToggle() {
+  const av = _pipWin && _pipWin.document.getElementById('pip-aviso');
+  if (!P.running && !document.getElementById('ptema').value.trim()) { if (av) av.textContent = 'Preencha o tema no app'; return; }
+  if (av) av.textContent = '';
+  toggleTimer();
+}
+function closePip() { if (_pipWin) { try { _pipWin.close(); } catch {} _pipWin = null; } }
+function updatePip(time, label, isFocus) {
+  if (!_pipWin) return;
+  const d = _pipWin.document;
+  const t = d.getElementById('pip-time'); if (!t) return;
+  t.textContent = time;
+  d.getElementById('pip-lbl').textContent = label;
+  d.getElementById('pip-tema').textContent = document.getElementById('ptema').value.trim();
+  const pl = d.getElementById('pip-play');
+  pl.textContent = P.running ? '⏸' : '▶'; pl.classList.toggle('on', P.running);
+  d.body.classList.toggle('brk', !isFocus);
+}
 
 // Avisa antes de fechar ou recarregar a aba no meio de um ciclo de foco
 window.addEventListener('beforeunload', e => {
@@ -1183,7 +1244,7 @@ function toggleTimer() {
     P.endAt = Date.now() + P.rem * 1000;
     startTicker();
   }
-  updateTitle();
+  updateUI(); // atualiza título, modo foco e timer flutuante
 }
 
 function tick() {
@@ -1316,6 +1377,7 @@ function updateUI() {
     document.getElementById('fm-play').classList.toggle('on', P.running);
     fm.classList.toggle('brk', !isFocus);
   }
+  updatePip(`${m}:${s}`, document.getElementById('pmlbl').textContent, isFocus);
   updateInfo();
   renderSess();
   updateTitle();
@@ -1802,6 +1864,7 @@ function renderPlano() {
 // ===== INIT =====
 document.getElementById('inp-date').value = today();
 loadPrefs();
+if (!pipSupported()) document.getElementById('pip-btn').style.display = 'none';
 renderPresets(); renderRounds(); updateUI(); renderDash(); renderPlano();
 initFirebase();
 </script>

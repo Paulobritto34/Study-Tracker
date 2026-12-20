@@ -24,7 +24,8 @@ Aplicativo pessoal de rastreamento de estudos. SPA contida em um único arquivo 
 - **Meta da sessão:** escolha quantos ciclos a sessão terá (ou sem limite). Ao cumprir, o timer para no foco, mostra o resumo da sessão e não emenda outra pausa
 - **Som e aviso ao terminar cada fase** (foco e pausa): som curto gerado no navegador e notificação quando a aba está em segundo plano. Dá para desligar
 - **Modo foco:** tela cheia só com o tempo, o tema e a meta da sessão (botão ⛶ ou tecla F)
-- **Atalhos:** Espaço inicia ou pausa, F abre o modo foco, Esc sai
+- **Timer flutuante (picture-in-picture):** janelinha com o tempo, o tema e os botões de iniciar, pausar e pular, que fica por cima das outras janelas (botão ⧉ ou tecla P). Funciona no Chrome e no Edge do computador; nos outros navegadores o botão não aparece
+- **Atalhos:** Espaço inicia ou pausa, F abre o modo foco, P abre o timer flutuante, Esc sai
 - Tempos, trilha, tema, meta da sessão e som ficam guardados neste aparelho (localStorage)
 - "Foco hoje" e "Semana" vêm dos registros salvos, então não zeram ao recarregar a página
 - Aviso antes de fechar a aba no meio de um ciclo de foco

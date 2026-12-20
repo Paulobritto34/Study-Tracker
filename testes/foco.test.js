@@ -234,3 +234,100 @@ test('registros antigos sem a meta continuam funcionando', async () => {
   assert.equal(a.fake.store.get('users/uid-teste/meta/plan').weeklyGoal, undefined, 'o plano antigo não foi reescrito só por abrir');
   assert.deepEqual(a.errors, []);
 });
+
+// ---------- timer flutuante (picture-in-picture) ----------
+const { JSDOM } = require('jsdom');
+function fakePip(w) {
+  const pedidos = [];
+  w.documentPictureInPicture = {
+    async requestWindow(opts) {
+      pedidos.push(opts);
+      const pip = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', { pretendToBeVisual: true }).window;
+      abertos.push(pip);
+      return pip;
+    },
+  };
+  return pedidos;
+}
+
+test('timer flutuante: sem suporte no navegador, o botão some e o aviso explica', async () => {
+  const a = await logged({ now: T0 });
+  assert.equal(a.w.document.getElementById('pip-btn').style.display, 'none');
+  await a.w.openPip();
+  assert.ok(a.toasts.includes('O timer flutuante funciona no Chrome ou no Edge do computador'));
+});
+
+test('timer flutuante: mostra o tempo, inicia, pausa e pula pela janelinha', async () => {
+  const a = await logged({ now: T0 });
+  const pedidos = fakePip(a.w);
+  const d = a.w.document;
+  await a.w.openPip();
+  const pip = a.ev('_pipWin');
+  assert.ok(pip, 'janelinha aberta');
+  assert.equal(pedidos.length, 1);
+  const pd = pip.document;
+  assert.equal(pd.getElementById('pip-time').textContent, '25:00');
+  // sem tema, avisa na própria janelinha e não inicia
+  pd.getElementById('pip-play').click();
+  assert.equal(a.ev('P.running'), false);
+  assert.equal(pd.getElementById('pip-aviso').textContent, 'Preencha o tema no app');
+  d.getElementById('ptema').value = 'Green Belt';
+  pd.getElementById('pip-play').click();
+  assert.equal(a.ev('P.running'), true);
+  assert.equal(pd.getElementById('pip-aviso').textContent, '');
+  assert.equal(pd.getElementById('pip-play').textContent, '⏸');
+  passa(a, 7 * MIN);
+  assert.equal(pd.getElementById('pip-time').textContent, '18:00');
+  assert.equal(pd.getElementById('pip-tema').textContent, 'Green Belt');
+  assert.equal(pd.getElementById('pip-lbl').textContent, 'Foco');
+  pd.getElementById('pip-play').click();
+  assert.equal(a.ev('P.running'), false, 'pausa pela janelinha');
+  assert.equal(pd.getElementById('pip-play').textContent, '▶', 'botão volta para ▶ ao pausar');
+  // Espaço dentro da janelinha também inicia e pausa
+  pd.dispatchEvent(new pip.KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }));
+  assert.equal(a.ev('P.running'), true);
+  // pular grava os 7 min e vai para a pausa, que aparece em verde
+  pd.getElementById('pip-skip').click(); await a.flush();
+  assert.equal(a.ev('P.mode'), 'break');
+  assert.equal(pd.getElementById('pip-lbl').textContent, 'Pausa');
+  assert.ok(pd.body.classList.contains('brk'));
+  assert.equal(logsIn(a.fake.store)[0].hours, 0.12);
+  // abrir de novo não cria outra janelinha
+  await a.w.openPip();
+  assert.equal(pedidos.length, 1);
+  // fechar a janelinha libera para abrir outra
+  pip.dispatchEvent(new pip.Event('pagehide'));
+  assert.equal(a.ev('_pipWin'), null);
+  await a.w.openPip();
+  assert.equal(pedidos.length, 2);
+  assert.deepEqual(a.errors, []);
+});
+
+test('timer flutuante: tecla P abre e fecha na aba Pomodoro', async () => {
+  const a = await logged({ now: T0 });
+  fakePip(a.w);
+  pageOn(a, 'pomodoro');
+  tecla(a, 'p'); await a.flush();
+  assert.ok(a.ev('_pipWin'));
+  tecla(a, 'p');
+  assert.equal(a.ev('_pipWin'), null);
+});
+
+test('timer flutuante: se o navegador recusar, avisa sem quebrar', async () => {
+  const a = await logged({ now: T0 });
+  a.w.documentPictureInPicture = { requestWindow: async () => { throw new Error('recusado'); } };
+  await a.w.openPip();
+  assert.ok(a.toasts.includes('Não foi possível abrir o timer flutuante'));
+  assert.equal(a.ev('_pipWin'), null);
+});
+
+test('modo foco: o botão volta para ▶ quando pausa', async () => {
+  const a = await logged({ now: T0 });
+  const d = a.w.document;
+  d.getElementById('ptema').value = 'x';
+  a.w.openFocusMode();
+  a.w.toggleTimer();
+  assert.equal(d.getElementById('fm-play').textContent, '⏸');
+  a.w.toggleTimer();
+  assert.equal(d.getElementById('fm-play').textContent, '▶');
+});
