@@ -918,26 +918,31 @@ function toast(msg, col) {
 }
 
 // ===== DATES =====
-function today() { return new Date().toISOString().slice(0, 10); }
+// Datas sempre no horário de Brasília, seja qual for o fuso do aparelho.
+// (toISOString usava UTC e jogava os registros das 21h em diante para o dia seguinte.)
+const APP_TZ = 'America/Sao_Paulo';
+const _fmtData = new Intl.DateTimeFormat('en-CA', { timeZone: APP_TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+function today() { return _fmtData.format(new Date()); } // AAAA-MM-DD
+function addDays(iso, n) { const x = new Date(iso + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
 function getWeekDates() {
-  const n = new Date(), d = n.getDay(), m = new Date(n);
-  m.setDate(n.getDate() - (d === 0 ? 6 : d - 1));
-  return Array.from({ length: 7 }, (_, i) => { const x = new Date(m); x.setDate(m.getDate() + i); return x.toISOString().slice(0, 10); });
+  const t = today(), d = new Date(t + 'T12:00:00Z').getUTCDay();
+  const mon = addDays(t, -(d === 0 ? 6 : d - 1));
+  return Array.from({ length: 7 }, (_, i) => addDays(mon, i));
 }
-function getLast7() { return Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return d.toISOString().slice(0, 10); }); }
+function getLast7() { const t = today(); return Array.from({ length: 7 }, (_, i) => addDays(t, i - 6)); }
 function fd(s) { const [y, m, d] = s.split('-'); return `${d}/${m}`; }
 function dn(s) { return ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][new Date(s + 'T12:00:00').getDay()]; }
 function fh(h) { return h % 1 === 0 ? h + 'h' : h.toFixed(1) + 'h'; }
 function streak(logs) {
   if (!logs.length) return 0;
   const dates = [...new Set(logs.map(l => l.date))].sort().reverse();
-  let s = 0, c = new Date(); c.setHours(0, 0, 0, 0);
-  for (const d of dates) { const dd = new Date(d + 'T12:00:00'); const diff = Math.round((c - dd) / 86400000); if (diff === 0 || diff === 1) { s++; c = dd; } else break; }
+  let s = 0, c = today();
+  for (const d of dates) { if (d === c || d === addDays(c, -1)) { s++; c = d; } else break; }
   return s;
 }
 
 // ===== POMODORO =====
-const P = { mode: 'focus', running: false, fm: 25, bm: 5, lbm: 15, rpl: 4, total: 25*60, rem: 25*60, comp: 0, todaySecs: 0, todayRounds: 0, iv: null, endAt: 0 };
+const P = { mode: 'focus', running: false, fm: 25, bm: 5, lbm: 15, rpl: 4, total: 25*60, rem: 25*60, comp: 0, todaySecs: 0, todayRounds: 0, cycleSecs: 0, iv: null, endAt: 0 };
 const PAGE_TITLE = document.title;
 
 // O relógio roda em um Worker porque o navegador atrasa timers de abas em segundo plano.
@@ -977,7 +982,7 @@ function setMode(mode) {
   if (P.running) return;
   P.mode = mode;
   const mins = mode === 'focus' ? P.fm : mode === 'break' ? P.bm : P.lbm;
-  P.total = mins * 60; P.rem = P.total; updateUI();
+  P.total = mins * 60; P.rem = P.total; P.cycleSecs = 0; updateUI();
   document.getElementById('mf').className = 'mtab' + (mode === 'focus' ? ' active' : '');
   document.getElementById('mb').className = 'mtab' + (mode === 'break' ? ' bactive' : '');
   document.getElementById('mlb').className = 'mtab' + (mode === 'longbreak' ? ' bactive' : '');
@@ -1007,7 +1012,7 @@ function tick() {
   if (!P.running) return;
   const rem = Math.max(0, Math.ceil((P.endAt - Date.now()) / 1000));
   if (rem === P.rem) return;
-  if (P.mode === 'focus') P.todaySecs += P.rem - rem;
+  if (P.mode === 'focus') { P.todaySecs += P.rem - rem; P.cycleSecs += P.rem - rem; }
   P.rem = rem; updateUI();
   if (P.rem <= 0) complete();
 }
@@ -1019,7 +1024,7 @@ function complete() {
   document.getElementById('pomo-dot').classList.remove('on');
   if (P.mode === 'focus') {
     P.comp++; P.todayRounds++;
-    autoSave();
+    autoSave(P.fm / 60);
     try { new Notification('🍅 Pomodoro!', { body: 'Hora de descansar.' }); } catch {}
     if (P.comp % P.rpl === 0) setMode('longbreak'); else setMode('break');
     openQuickNote();
@@ -1030,11 +1035,11 @@ function complete() {
   renderRounds(); updateInfo();
 }
 
-function autoSave() {
+function autoSave(focusHours) {
   if (!currentUser) { toast('Faça login para salvar o ciclo', 'var(--r)'); return; }
   const trilha = document.getElementById('ptrilha').value;
   const tema = document.getElementById('ptema').value.trim() || 'Pomodoro';
-  const hours = +(P.fm / 60).toFixed(2);
+  const hours = +focusHours.toFixed(2);
   const logs = getLogs();
   const idx = logs.findIndex(l => l.date === today() && l.trilha === trilha && l.tema === tema && l.pomo);
   const log = idx >= 0
@@ -1069,10 +1074,29 @@ function resetTimer() {
   document.getElementById('playbtn').classList.remove('on');
   document.getElementById('pomo-dot').classList.remove('on');
   const mins = P.mode === 'focus' ? P.fm : P.mode === 'break' ? P.bm : P.lbm;
-  P.total = mins * 60; P.rem = P.total; updateUI();
+  P.total = mins * 60; P.rem = P.total; P.cycleSecs = 0; updateUI();
 }
 
-function skipSession() { stopTicker(); P.running = false; P.rem = 0; complete(); }
+// Pular não conta como ciclo concluído: no foco, grava só os minutos realmente estudados.
+function skipSession() {
+  const wasRunning = P.running;
+  tick(); // contabiliza o tempo corrido até agora
+  if (wasRunning && !P.running) return; // o ciclo terminou neste instante e já foi gravado
+  stopTicker(); P.running = false;
+  document.getElementById('playbtn').textContent = '▶';
+  document.getElementById('playbtn').classList.remove('on');
+  document.getElementById('pomo-dot').classList.remove('on');
+  if (P.mode === 'focus') {
+    const mins = Math.floor(P.cycleSecs / 60);
+    if (mins < 1) toast('⏭ Ciclo pulado sem registrar tempo', 'var(--o)');
+    else if (currentUser) { autoSave(mins / 60); toast(`⏭ Ciclo pulado: ${mins} min registrados`, 'var(--o)'); }
+    else autoSave(mins / 60); // avisa que precisa de login
+    setMode('break');
+  } else {
+    setMode('focus');
+  }
+  renderRounds(); updateInfo();
+}
 
 function updateUI() {
   const m = String(Math.floor(P.rem / 60)).padStart(2, '0');

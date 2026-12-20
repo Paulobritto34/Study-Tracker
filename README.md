@@ -18,6 +18,8 @@ Aplicativo pessoal de rastreamento de estudos. SPA contida em um único arquivo 
 - Tempos totalmente configuráveis
 - Indicador de ciclos e rounds por sessão
 - Auto-save: ao concluir cada ciclo de foco, as horas são salvas automaticamente
+- Pular (⏭) não conta como ciclo concluído: no foco, grava só os minutos realmente estudados
+- Datas sempre no horário de Brasília (`America/Sao_Paulo`), mesmo estudando à noite ou com o aparelho em outro fuso
 - **Nota rápida pós-ciclo:** modal que abre ao concluir uma sessão para registrar aprendizados, dificuldades e próximos passos
 - Notificação do navegador ao fim do ciclo
 - Tempo restante exibido no título da aba do navegador
@@ -121,6 +123,19 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "000000000000",
   appId: "1:000000000000:web:xxxxxxxxxxxx"
 };
+```
+
+---
+
+## Testes
+
+Ficam na pasta `testes/` e usam só dados de teste: o Firebase de verdade nunca é carregado.
+
+```bash
+cd testes
+npm install
+npm test              # gravação, plano, Pomodoro e datas (Firebase falso em memória)
+npm run test:regras   # regra do Firestore deste README no emulador local (precisa de Java)
 ```
 
 ---
